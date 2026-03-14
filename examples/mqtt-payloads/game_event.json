@@ -1,0 +1,9 @@
+{
+  "ts": 1735689600000,
+  "game_id": "g-1234",
+  "player_id": "p-42",
+  "event": "goal",
+  "score_home": 1,
+  "score_away": 0,
+  "latency_ms": 24
+}

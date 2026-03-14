@@ -1,0 +1,11 @@
+aws_region                = "eu-central-1"
+project_name              = "tipcs"
+environment               = "prod"
+publish_topic_prefixes    = ["game/"]
+subscribe_topic_filters   = ["game/#"]
+subscribe_receive_topics  = ["game/*"]
+
+enable_custom_domain      = false
+custom_domain_name        = "mq.example.com"
+server_certificate_arn    = "arn:aws:acm:eu-central-1:123456789012:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+authorizer_name           = ""

@@ -1,0 +1,83 @@
+services:
+  influxdb3:
+    image: influxdb:3-core
+    container_name: influxdb3-core
+    command:
+      - influxdb3
+      - serve
+      - --node-id=node0
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --admin-token-file=/run/secrets/influxdb3_admin_token
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./influxdb3/data:/var/lib/influxdb3/data
+      - ./influxdb3/plugins:/var/lib/influxdb3/plugins
+    secrets:
+      - influxdb3_admin_token
+    restart: unless-stopped
+
+  influxdb3-init:
+    image: influxdb:3-core
+    container_name: influxdb3-init
+    depends_on:
+      - influxdb3
+    environment:
+      - INFLUXDB3_AUTH_TOKEN=${INFLUX_TOKEN}
+      - INFLUX_DB=${INFLUX_DB}
+    entrypoint: ["/bin/sh", "-lc"]
+    command: >
+      '
+      set -e;
+      echo "Waiting for InfluxDB 3 Core...";
+      until wget -qO- http://influxdb3-core:8181/health >/dev/null 2>&1; do sleep 1; done;
+      echo "Creating database if needed...";
+      influxdb3 create database "$${INFLUX_DB}" --host http://influxdb3-core:8181 --token "$${INFLUXDB3_AUTH_TOKEN}" || true;
+      echo "Init complete.";
+      '
+    restart: "no"
+
+  influxdb3-ui:
+    image: influxdata/influxdb3-ui:latest
+    container_name: influxdb3-ui
+    depends_on:
+      - influxdb3
+    ports:
+      - "8888:80"
+    volumes:
+      - ./influxdb3-ui/config:/app/resources:ro
+    restart: unless-stopped
+
+  telegraf:
+    image: telegraf:latest
+    container_name: telegraf
+    depends_on:
+      - influxdb3
+      - influxdb3-init
+    volumes:
+      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+      - ./secrets/mqtt:/etc/telegraf/mqtt:ro
+    environment:
+      - INFLUX_TOKEN=${INFLUX_TOKEN}
+      - INFLUX_DB=${INFLUX_DB}
+      - MQTT_ENDPOINT=${MQTT_ENDPOINT}
+      - MQTT_TOPIC_FILTER=${MQTT_TOPIC_FILTER}
+    restart: unless-stopped
+
+  pdc-agent:
+    image: grafana/pdc-agent:latest
+    container_name: pdc-agent
+    command:
+      - -token
+      - ${GCLOUD_PDC_SIGNING_TOKEN}
+      - -cluster
+      - ${GCLOUD_PDC_CLUSTER}
+      - -gcloud-hosted-grafana-id
+      - ${GCLOUD_HOSTED_GRAFANA_ID}
+    restart: unless-stopped
+
+secrets:
+  influxdb3_admin_token:
+    file: ./influxdb3/admin-token.json
